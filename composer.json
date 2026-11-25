@@ -1,11 +1,19 @@
 {
     "name": "infrangible/m2-html-sitemap",
-    "description": "Infrangible Magento 2 HTML Sitemap",
+    "description": "Adds an HTML sitemap page to the store that lists the category tree with its products and all CMS pages, helping shoppers and search engines find every page.",
     "type": "magento2-module",
     "version": "1.1.1",
     "license": "MIT",
     "keywords": [
-        "Magento"
+        "Magento",
+        "Magento 2",
+        "Adobe Commerce",
+        "Sitemaps",
+        "SEO",
+        "Content",
+        "HTML sitemap",
+        "sitemap page for shoppers",
+        "category and CMS page list"
     ],
     "homepage": "https://github.com/infrangible-dev/m2-html-sitemap",
     "authors": [
