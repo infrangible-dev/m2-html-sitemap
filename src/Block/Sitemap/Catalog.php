@@ -2,75 +2,55 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\HtmlSitemap\Block\Sitemap;
 
 use FeWeDev\Base\Variables;
-use Infrangible\Core\Helper\Category;
-use Infrangible\Core\Helper\Product;
-use Infrangible\Core\Helper\Stores;
+use Infrangible\HtmlSitemap\Model\Catalog as CatalogModel;
+use Magento\Catalog\Model\Category;
+use Magento\Catalog\Model\Product;
+use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Element\Template;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   Copyright (c) 2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Shows the category tree with the products of each category.
  */
-class Catalog
-    extends Template
+class Catalog extends Template implements IdentityInterface
 {
-    /** @var Variables */
-    protected $variables;
+    /** Name of the block that shows the categories of one level. */
+    private const CATEGORY_BLOCK_NAME = 'html_sitemap_catalog_category';
 
-    /** @var Stores */
-    protected $storeHelper;
+    /** @var int|null ID of the category whose subcategories are shown, null for the root category of the store */
+    private ?int $parentId = null;
 
-    /** @var Category */
-    protected $categoryHelper;
+    /** @var int depth in the category tree, starting with 0 */
+    private int $level = 0;
 
-    /** @var Product */
-    protected $productHelper;
-
-    /** @var int|null */
-    private $parentId = null;
-
-    /** @var int */
-    private $level = 0;
-
+    /**
+     * @param Template\Context $context
+     * @param CatalogModel $catalog
+     * @param Variables $variables
+     * @param array $data
+     * @phpstan-param array<string, mixed> $data
+     */
     public function __construct(
         Template\Context $context,
-        Variables $variables,
-        Stores $storeHelper,
-        Category $categoryHelper,
-        Product $productHelper,
+        protected CatalogModel $catalog,
+        protected Variables $variables,
         array $data = []
     ) {
         parent::__construct($context, $data);
-
-        $this->variables = $variables;
-        $this->storeHelper = $storeHelper;
-        $this->categoryHelper = $categoryHelper;
-        $this->productHelper = $productHelper;
     }
 
     /**
-     * @return int|null
-     */
-    public function getParentId(): ?int
-    {
-        return $this->parentId;
-    }
-
-    /**
-     * @param int|null $parentId
-     */
-    public function setParentId(?int $parentId): void
-    {
-        $this->parentId = $parentId;
-    }
-
-    /**
+     * Returns the depth in the category tree.
+     *
      * @return int
      */
     public function getLevel(): int
@@ -79,75 +59,97 @@ class Catalog
     }
 
     /**
+     * Renders the subcategories of the category, by default of the root category of the store.
+     *
+     * @param int|null $parentId
      * @param int $level
+     *
+     * @return string
      */
-    public function setLevel(int $level): void
-    {
-        $this->level = $level;
-    }
-
     public function renderCategories(?int $parentId = null, int $level = 0): string
     {
-        return $this->createCategoriesBlock($parentId, $level)->toHtml();
-    }
+        $block = $this->_layout->getBlock(self::CATEGORY_BLOCK_NAME);
 
-    public function createCategoriesBlock(?int $parentId = null, int $level = 0): Catalog
-    {
-        /** @var Catalog $block */
-        $block = $this->_layout->getBlock('html_sitemap_catalog_category');
-
-        if (!$this->variables->isEmpty($parentId)) {
-            $block->setParentId($parentId);
-        }
-
-        $block->setLevel($level);
-
-        return $block;
+        return $block instanceof self ? $block->renderLevel($parentId, $level) : '';
     }
 
     /**
-     * @return \Magento\Catalog\Model\Category[]
+     * Returns the categories to show.
+     *
+     * @return Category[]
      */
     public function getCategories(): array
     {
-        $parentId = $this->getParentId();
-
-        if ($this->variables->isEmpty($parentId)) {
-            try {
-                $store = $this->storeHelper->getStore();
-
-                $parentId = $store->getRootCategoryId();
-            } catch (NoSuchEntityException $exception) {
-                $this->_logger->error($exception);
-
-                return [];
-            }
-        }
-
         try {
-            $categoryCollection = $this->categoryHelper->getCategoryCollection();
-
-            $categoryCollection->addAttributeToSelect('*');
-            $categoryCollection->addFieldToFilter('parent_id', $parentId);
-            $categoryCollection->addOrder('position', 'ASC');
-
-            return $categoryCollection->getItems();
+            return $this->catalog->getCategories($this->parentId);
         } catch (LocalizedException $exception) {
-        }
+            $this->_logger->error($exception);
 
-        return [];
+            return [];
+        }
     }
 
     /**
-     * @return \Magento\Catalog\Model\Product[]
+     * Returns the products of the category.
+     *
+     * @param Category $category
+     *
+     * @return Product[]
      */
-    public function getProducts(\Magento\Catalog\Model\Category $category): array
+    public function getProducts(Category $category): array
     {
-        $productCollection = $this->productHelper->getProductCollection();
+        try {
+            return $this->catalog->getProducts($this->variables->intValue($category->getId()));
+        } catch (LocalizedException $exception) {
+            $this->_logger->error($exception);
 
-        $productCollection->addAttributeToSelect('*');
-        $productCollection->addCategoryFilter($category);
+            return [];
+        }
+    }
 
-        return $productCollection->getItems();
+    /**
+     * Returns the cache tags of the categories, so that the cached page is refreshed if one of them changes.
+     *
+     * The tags also cover products that are assigned, enabled or disabled, but not their names.
+     *
+     * @return string[]
+     */
+    public function getIdentities(): array
+    {
+        $identities = [Category::CACHE_TAG];
+
+        try {
+            foreach ($this->catalog->getCategoryIds() as $categoryId) {
+                $identities[] = sprintf('%s_%d', Product::CACHE_PRODUCT_CATEGORY_TAG, $categoryId);
+            }
+        } catch (LocalizedException $exception) {
+            $this->_logger->error($exception);
+        }
+
+        return $identities;
+    }
+
+    /**
+     * Renders one level. The same block renders all levels, so the values of the outer level are restored afterwards.
+     *
+     * @param int|null $parentId
+     * @param int $level
+     *
+     * @return string
+     */
+    private function renderLevel(?int $parentId, int $level): string
+    {
+        $outerParentId = $this->parentId;
+        $outerLevel = $this->level;
+
+        $this->parentId = $parentId;
+        $this->level = $level;
+
+        try {
+            return $this->toHtml();
+        } finally {
+            $this->parentId = $outerParentId;
+            $this->level = $outerLevel;
+        }
     }
 }

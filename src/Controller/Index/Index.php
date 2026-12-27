@@ -2,66 +2,64 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\HtmlSitemap\Controller\Index;
 
 use Infrangible\Core\Helper\Stores;
-use Magento\Framework\App\Action\Action;
-use Magento\Framework\App\Action\Context;
-use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\App\Action\HttpGetActionInterface;
+use Magento\Framework\View\Result\Page;
+use Magento\Framework\View\Result\PageFactory;
 use Magento\Theme\Block\Html\Breadcrumbs;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   Copyright (c) 2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Shows the sitemap page.
  */
-class Index
-    extends Action
+class Index implements HttpGetActionInterface
 {
-    /** @var Stores */
-    protected $storeHelper;
-
-    public function __construct(Context $context, Stores $storeHelper)
+    /**
+     * @param PageFactory $pageFactory
+     * @param Stores $storeHelper
+     */
+    public function __construct(protected PageFactory $pageFactory, protected Stores $storeHelper)
     {
-        parent::__construct($context);
-
-        $this->storeHelper = $storeHelper;
     }
 
-    public function execute(): ResultInterface
+    /**
+     * Creates the page with its title, description and breadcrumbs.
+     *
+     * @return Page
+     */
+    public function execute(): Page
     {
-        $update = $this->_view->getLayout()->getUpdate();
+        $page = $this->pageFactory->create();
 
-        $update->addHandle('default');
+        $title = __('Sitemap')->render();
 
-        $this->_view->addActionLayoutHandles();
+        $pageConfig = $page->getConfig();
 
-        $this->_view->loadLayoutUpdates();
+        $pageConfig->getTitle()->set($title);
+        $pageConfig->setDescription(__('Sitemap Tree: Categories - Products')->render());
 
-        $this->_view->generateLayoutXml()->generateLayoutBlocks();
+        $breadcrumbs = $page->getLayout()->getBlock('breadcrumbs');
 
-        $pageConfig = $this->_view->getPage()->getConfig();
-
-        $pageConfig->getTitle()->set(__('Sitemap'));
-        $pageConfig->setDescription(__('Sitemap Tree: Categories - Products'));
-
-        /** @var Breadcrumbs $breadcrumbs */
-        $breadcrumbs = $this->_view->getLayout()->getBlock('breadcrumbs');
-
-        if ($breadcrumbs) {
+        if ($breadcrumbs instanceof Breadcrumbs) {
             $breadcrumbs->addCrumb(
-                'home', [
-                          'label' => __('Home'),
-                          'title' => __('Go to Home Page'),
-                          'link'  => $this->storeHelper->getWebUrl()
-                      ]
+                'home',
+                [
+                    'label' => __('Home'),
+                    'title' => __('Go to Home Page'),
+                    'link'  => $this->storeHelper->getWebUrl()
+                ]
             );
 
-            $breadcrumbs->addCrumb(
-                'search', ['label' => __('Sitemap'), 'title' => __('Sitemap')]
-            );
+            $breadcrumbs->addCrumb('sitemap', ['label' => $title, 'title' => $title]);
         }
 
-        return $this->_view->getPage();
+        return $page;
     }
 }
