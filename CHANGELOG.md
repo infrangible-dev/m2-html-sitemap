@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- Styles for Hyvä themes, which remove the indentation of lists and the size of headings.
+
 ## 2.0.0
 
 ### Breaking changes

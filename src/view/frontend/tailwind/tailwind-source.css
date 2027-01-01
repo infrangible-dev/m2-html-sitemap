@@ -1,0 +1,30 @@
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+#infrangible-sitemap {
+    & h3 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin: 1.5rem 0 0.75rem;
+    }
+
+    & ul ul {
+        padding-left: 1.5rem;
+    }
+
+    & a {
+        display: inline-block;
+        padding: 0.125rem 0;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    & .sitemap-category > a {
+        font-weight: 600;
+    }
+}

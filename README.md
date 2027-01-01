@@ -24,6 +24,17 @@ sitemap, but does not replace it.
 Other modules can add blocks to the containers `html_sitemap_catalog_additional`, `html_sitemap_sites_additional` and
 `html_sitemap_additional` in the layout `infrangible_htmlsitemap_index_index`.
 
+## Hyvä
+
+Hyvä themes are supported without another module.
+
+The styles are part of the styles of the theme, which have to be generated again after the installation:
+
+```bash
+bin/magento hyva:config:generate
+cd app/design/frontend/<Vendor>/<theme>/web/tailwind && npm run build
+```
+
 ## Requirements
 
 - Magento Open Source or Adobe Commerce 2.4.6 or newer
